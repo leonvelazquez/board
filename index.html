@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.8</title>
+<title>Kanban IAs v8.9</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -67,23 +67,6 @@ header{
 }
 .card:hover .grip{opacity:1}
 .grip:hover{color:var(--uv)}
-.launchmenu{
-  position:fixed; z-index:100; background:var(--surface-100); border:var(--b);
-  box-shadow:var(--shadow-hard); min-width:240px; display:flex; flex-direction:column;
-}
-.launchmenu .mi{
-  border:none; border-bottom:1px solid var(--hairline); background:transparent;
-  text-align:left; padding:10px 14px; font-family:'Hanken Grotesk',sans-serif;
-  font-size:14px; cursor:pointer; color:var(--ink);
-}
-.launchmenu .mi:last-child{border-bottom:none}
-.launchmenu .mi:hover{background:var(--surface-200); color:var(--uv)}
-.carpform{display:flex; flex-direction:column; gap:8px; margin-top:14px}
-.carpform input{
-  font-family:'Hanken Grotesk',sans-serif; font-size:14px; padding:8px 10px;
-  border:var(--b); background:var(--surface-100); color:var(--ink); outline:none;
-}
-.carpform input:focus{box-shadow:0 0 0 2px var(--surface-100), 0 0 0 4px var(--uv)}
 .card.dragging{opacity:0.4}
 .card:hover{box-shadow:none; transform:translate(3px,3px)}
 .card .txt{font-size:14px; line-height:1.35; outline:none; overflow-wrap:break-word}
@@ -161,7 +144,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.8</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.9</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -171,21 +154,6 @@ header{
   <div class="modal">
     <div class="modalhead"><div class="mtitle">Archivo de terminados</div><button class="hbtn mclose">Cerrar</button></div>
     <div class="modalbody" id="archivo-body"></div>
-  </div>
-</div>
-
-<div class="overlay" id="ov-carpetas">
-  <div class="modal">
-    <div class="modalhead"><div class="mtitle">Carpetas frecuentes (sesiones locales)</div><button class="hbtn mclose">Cerrar</button></div>
-    <div class="modalbody">
-      <div id="carpetas-lista"></div>
-      <div class="carpform">
-        <input id="carp-nombre" placeholder="Nombre (ej. Pulso Estratégico)">
-        <input id="carp-ruta" placeholder="/Users/leonfernandovelazquez/.../carpeta">
-        <button class="hbtn" id="carp-add">Agregar carpeta</button>
-      </div>
-      <div class="hint" style="margin-top:10px">Las rutas viven solo en este navegador (localStorage); nunca se suben al repo.</div>
-    </div>
   </div>
 </div>
 
@@ -229,12 +197,6 @@ function load(){
 }
 let state=load();
 if(!Array.isArray(state.folders)) state.folders=[];
-state.cols.forEach(col=>{
-  if(col.localFolder && !state.folders.some(f=>f.path===col.localFolder)){
-    state.folders.push({name:col.name, path:col.localFolder});
-  }
-  delete col.localFolder; delete col.localPrompt;
-});
 const board=document.getElementById('board');
 
 function fmtDay(ts){const d=new Date(ts); return d.toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'});}
@@ -307,11 +269,11 @@ function render(){
         col.launch=u.trim()||undefined;
         save(state); render();
         toast(isMenuCol(col)
-          ? ('Columna '+col.name+': \u25b6 abre el men\u00fa de carpetas locales.')
+          ? ('Columna '+col.name+': \u25b6 abre sesi\u00f3n local sin carpeta (la eliges en la app).')
           : ('Columna '+col.name+': \u25b6 lanzar\u00e1 chat WEB en '+(col.launch||launchUrlFor(col)||'(sin URL configurada)')));
         return;
       }
-      if(isMenuCol(col)){ openLaunchMenu(col, lch); return; }
+      if(isMenuCol(col)){ launchLocal(col, 'claude://code/new'); return; }
       const url=launchUrlFor(col);
       if(url){ launchWeb(col, url); }
       else{ addLaunchCard(col); toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
@@ -501,65 +463,6 @@ function launchLocal(col, url){
   openExternal(url);
 }
 function closeMenus(){ document.querySelectorAll('.launchmenu').forEach(m=>m.remove()); }
-function openLaunchMenu(col, anchor){
-  closeMenus();
-  const menu=document.createElement('div'); menu.className='launchmenu';
-  state.folders.forEach(f=>{
-    const it=document.createElement('button'); it.className='mi'; it.textContent='\u25b6 '+f.name;
-    it.title=f.path;
-    it.addEventListener('click',()=>{ closeMenus(); launchLocal(col, 'claude://code/new?folder='+encodeURIComponent(f.path)); });
-    menu.appendChild(it);
-  });
-  const sin=document.createElement('button'); sin.className='mi'; sin.textContent='Sin carpeta (la elijo en la app)';
-  sin.addEventListener('click',()=>{ closeMenus(); launchLocal(col, 'claude://code/new'); });
-  menu.appendChild(sin);
-  const otra=document.createElement('button'); otra.className='mi'; otra.textContent='Otra carpeta\u2026 (abrir sin guardar)';
-  otra.addEventListener('click',()=>{ closeMenus(); carpetasCtx={mode:'launch', col:col}; renderCarpetas(); openOverlay('ov-carpetas'); });
-  menu.appendChild(otra);
-  const ges=document.createElement('button'); ges.className='mi'; ges.textContent='Gestionar carpetas\u2026';
-  ges.addEventListener('click',()=>{ closeMenus(); carpetasCtx={mode:'manage', col:col}; renderCarpetas(); openOverlay('ov-carpetas'); });
-  menu.appendChild(ges);
-  document.body.appendChild(menu);
-  const r=anchor.getBoundingClientRect();
-  menu.style.left=Math.max(10,Math.min(r.left-100, window.innerWidth-260))+'px';
-  menu.style.top=(r.bottom+6)+'px';
-}
-document.addEventListener('click',e=>{
-  if(e.target.closest('.launchmenu')||e.target.closest('.launch')) return;
-  closeMenus();
-});
-let carpetasCtx=null;
-function renderCarpetas(){
-  const list=document.getElementById('carpetas-lista'); list.innerHTML='';
-  if(!state.folders.length){
-    const em=document.createElement('div'); em.className='hint'; em.textContent='Sin carpetas guardadas. Agrega una abajo.';
-    list.appendChild(em);
-  }
-  state.folders.forEach((f,i)=>{
-    const row=document.createElement('div'); row.className='doneitem';
-    const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=f.name; tx.title=f.path;
-    const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=f.path.length>32 ? f.path.slice(0,32)+'\u2026' : f.path;
-    const ab=document.createElement('button'); ab.className='mini'; ab.textContent='\u25b6'; ab.title='Abrir sesi\u00f3n local ahora';
-    ab.addEventListener('click',()=>{
-      document.getElementById('ov-carpetas').classList.remove('open');
-      if(carpetasCtx && carpetasCtx.col) launchLocal(carpetasCtx.col, 'claude://code/new?folder='+encodeURIComponent(f.path));
-    });
-    const rm=document.createElement('button'); rm.className='mini rm'; rm.textContent='\u00d7'; rm.title='Quitar de frecuentes';
-    rm.addEventListener('click',()=>{ state.folders.splice(i,1); save(state); renderCarpetas(); });
-    row.appendChild(tx); row.appendChild(mt); row.appendChild(ab); row.appendChild(rm);
-    list.appendChild(row);
-  });
-}
-document.getElementById('carp-add').addEventListener('click',()=>{
-  const n=document.getElementById('carp-nombre').value.trim()||'Carpeta';
-  const p=document.getElementById('carp-ruta').value.trim();
-  if(!p){ toast('Pega la ruta de la carpeta.'); return; }
-  state.folders.push({name:n, path:p}); save(state);
-  document.getElementById('carp-nombre').value='';
-  document.getElementById('carp-ruta').value='';
-  renderCarpetas();
-});
-
 function openExternal(url){
   if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
   const a=document.createElement('a'); a.href=url; document.body.appendChild(a); a.click(); a.remove();
