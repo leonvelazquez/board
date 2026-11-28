@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.4</title>
+<title>Kanban IAs v8.5</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -143,7 +143,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.4</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde la esquina</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.5</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde la esquina</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -284,7 +284,7 @@ function render(){
       save(state); render();
       const txtEl=board.querySelector('.card[data-id="'+nid+'"] .txt');
       if(txtEl){ txtEl.focus(); const rr=document.createRange(); rr.selectNodeContents(txtEl); const ss=getSelection(); ss.removeAllRanges(); ss.addRange(rr); }
-      if(url){ window.open(url,'_blank'); }
+      if(url){ openExternal(url); }
       else{ toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
     });
     head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
@@ -449,6 +449,11 @@ document.getElementById('btn-copiar').addEventListener('click',()=>{
     navigator.clipboard.writeText(txt).then(()=>{ btn.textContent='Copiado'; setTimeout(()=>{btn.textContent='Copiar';},1500); });
   }
 });
+
+function openExternal(url){
+  if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
+  const a=document.createElement('a'); a.href=url; document.body.appendChild(a); a.click(); a.remove();
+}
 
 function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
