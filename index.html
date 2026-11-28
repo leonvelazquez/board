@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.6</title>
+<title>Kanban IAs v8.7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -144,7 +144,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.6</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.7</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -273,6 +273,9 @@ function render(){
         col.localPrompt=q.trim()||undefined;
         col.launch=u.trim()||undefined;
         save(state); render();
+        toast(col.localFolder
+          ? ('Columna '+col.name+': \u25b6 lanzar\u00e1 sesi\u00f3n LOCAL de Claude Code en la carpeta guardada.')
+          : ('Columna '+col.name+': \u25b6 lanzar\u00e1 chat WEB en '+(col.launch||launchUrlFor(col)||'(sin URL configurada)')));
         return;
       }
       const url=col.localFolder
@@ -283,10 +286,12 @@ function render(){
       const nid=uid();
       col.cards.push({id:nid, text:'Chat '+col.name+' '+ft, createdAt:Date.now()});
       save(state); render();
-      const txtEl=board.querySelector('.card[data-id="'+nid+'"] .txt');
-      if(txtEl){ txtEl.focus(); const rr=document.createRange(); rr.selectNodeContents(txtEl); const ss=getSelection(); ss.removeAllRanges(); ss.addRange(rr); }
       if(url){ openExternal(url); }
       else{ toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
+      setTimeout(()=>{
+        const txtEl=board.querySelector('.card[data-id="'+nid+'"] .txt');
+        if(txtEl){ txtEl.focus(); const rr=document.createRange(); rr.selectNodeContents(txtEl); const ss=getSelection(); ss.removeAllRanges(); ss.addRange(rr); }
+      },150);
     });
     head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
     const list=makeList(col,false);
@@ -454,16 +459,15 @@ document.getElementById('btn-copiar').addEventListener('click',()=>{
 function openExternal(url){
   if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
   const a=document.createElement('a'); a.href=url; document.body.appendChild(a); a.click(); a.remove();
+  const msg='Si no abri\u00f3 Claude: el link claude:// qued\u00f3 en tu portapapeles. En Terminal escribe open "", pega con Cmd+V y Enter. O p\u00e9galo en la barra de Chrome.';
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(()=>{
-      toast('Si no abrió Claude, el link quedó copiado: pégalo en Terminal con open "..." o en la barra del navegador.');
-    }).catch(()=>{});
-  }
+    navigator.clipboard.writeText(url).then(()=>toast(msg)).catch(()=>toast(msg));
+  }else{ toast(msg); }
 }
 
 function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
-  document.body.appendChild(t); setTimeout(()=>t.remove(),4000);
+  document.body.appendChild(t); setTimeout(()=>t.remove(),6000);
 }
 
 // Limpieza one-off: ?limpia=1 borra tarjetas de lanzamiento sin url y sin renombrar
