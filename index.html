@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.10</title>
+<title>Kanban IAs v8.11</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 fill=%22%23F4EFE4%22/><rect x=%224%22 y=%224%22 width=%2256%22 height=%2256%22 fill=%22none%22 stroke=%22%23151310%22 stroke-width=%226%22/><rect x=%2214%22 y=%2214%22 width=%229%22 height=%2230%22 fill=%22%23151310%22/><rect x=%2227.5%22 y=%2214%22 width=%229%22 height=%2218%22 fill=%22%23151310%22/><rect x=%2241%22 y=%2214%22 width=%229%22 height=%2234%22 fill=%22%237A1FFF%22/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -130,6 +130,9 @@ header{
 .doneitem .mini{border:1px solid var(--hairline); background:transparent; font-family:'JetBrains Mono',monospace; font-size:11px; padding:1px 7px; cursor:pointer; color:var(--ink-2); flex:none}
 .doneitem .mini:hover{border-color:var(--ink); color:var(--ink)}
 .doneitem .mini.rm:hover{border-color:var(--live); color:var(--live)}
+.field{width:100%; padding:10px 12px; font-family:'Hanken Grotesk',sans-serif; font-size:14px; border:var(--b); background:var(--surface-200); color:var(--ink); outline:none}
+.field:focus{box-shadow:0 0 0 2px var(--surface-100), 0 0 0 4px var(--uv)}
+.modalbody .hint{display:block; margin-top:10px}
 .summary{font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; white-space:pre-wrap; border:var(--b); background:var(--surface-200); padding:14px; overflow-wrap:break-word}
 .modalactions{display:flex; justify-content:flex-end; gap:10px; padding:12px 16px; border-top:var(--b)}
 .toast{
@@ -145,7 +148,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.10</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.11</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ nombra y lanza chat nuevo / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -164,6 +167,17 @@ header{
     <div class="modalbody"><div class="summary" id="resumen-text"></div></div>
     <div class="modalactions"><button class="hbtn" id="btn-copiar">Copiar</button></div>
   </div>
+</div>
+
+<div class="overlay" id="ov-lanzar">
+  <form class="modal" id="form-lanzar" autocomplete="off">
+    <div class="modalhead"><div class="mtitle" id="lanzar-titulo">Nueva tarea</div></div>
+    <div class="modalbody">
+      <input class="field" id="lanzar-nombre" type="text" maxlength="200" placeholder="Nombre de la tarea" aria-label="Nombre de la tarea">
+      <span class="hint" id="lanzar-ayuda"></span>
+    </div>
+    <div class="modalactions"><button type="button" class="hbtn mclose">Cancelar</button><button type="submit" class="hbtn">Crear y abrir</button></div>
+  </form>
 </div>
 
 <script>
@@ -210,7 +224,7 @@ function archive(cardId){
     const c=state.cols[ci]; const i=c.cards.findIndex(x=>x.id===cardId);
     if(i>=0){
       const card=c.cards[i]; c.cards.splice(i,1);
-      state.done.push({id:uid(), text:card.text, col:c.name, url:card.url||'', at:Date.now()});
+      state.done.push({id:uid(), cardId:card.id, text:card.text, col:c.name, url:card.url||'', at:Date.now()});
       save(state); render(); return;
     }
   }
@@ -255,7 +269,7 @@ function render(){
     const c=document.createElement('div'); c.className='col ia';
     const head=document.createElement('div'); head.className='colhead';
     const nm=document.createElement('div'); nm.className='colname'; nm.contentEditable='true'; nm.spellcheck=false; nm.textContent=col.name;
-    nm.addEventListener('blur',()=>{col.name=nm.textContent.trim()||col.name; nm.textContent=col.name; save(state);});
+    nm.addEventListener('blur',()=>{const cur=state.cols[ci]||col; cur.name=nm.textContent.trim()||cur.name; nm.textContent=cur.name; save(state); flushRender();});
     const cnt=document.createElement('span'); cnt.className='count'; cnt.textContent=String(col.cards.length).padStart(2,'0');
     const dc=document.createElement('button'); dc.className='delcol'; dc.textContent='\u00d7'; dc.title='Eliminar columna';
     dc.addEventListener('click',()=>{
@@ -274,10 +288,7 @@ function render(){
           : ('Columna '+col.name+': \u25b6 lanzar\u00e1 chat WEB en '+(col.launch||launchUrlFor(col)||'(sin URL configurada)')));
         return;
       }
-      if(isMenuCol(col)){ launchLocal(col, 'claude://code/new'); return; }
-      const url=launchUrlFor(col);
-      if(url){ launchWeb(col, url); }
-      else{ addLaunchCard(col); toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
+      askTaskName(ci);
     });
     head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
     const list=makeList(col,false);
@@ -297,7 +308,7 @@ function render(){
       if(cardObj.url){ lb.textContent='\u2197'; lb.title='Abrir el chat (shift-clic: editar o quitar la liga)'; }
       else{ lb.textContent='@'; lb.title='Agregar liga al chat'; }
       lb.addEventListener('click',e=>{
-        if(cardObj.url && !e.shiftKey){ window.open(cardObj.url,'_blank'); return; }
+        if(cardObj.url && !e.shiftKey){ openLink(cardObj.url); return; }
         const u=prompt('Liga al chat (vac\u00edo para quitar):', cardObj.url||'');
         if(u===null) return;
         if(u.trim()===''){ delete cardObj.url; delete card.dataset.url; }
@@ -337,7 +348,7 @@ function render(){
     const card=document.createElement('div'); card.className='card donecard'; card.dataset.id=d.id;
     if(d.url) card.dataset.url=d.url;
     const t=document.createElement('div'); t.className='txt'; t.textContent=d.text;
-    if(d.url){ t.classList.add('linked'); t.title='Abrir el chat'; t.addEventListener('click',()=>window.open(d.url,'_blank')); }
+    if(d.url){ t.classList.add('linked'); t.title='Abrir el chat'; t.addEventListener('click',()=>openLink(d.url)); }
     const m=document.createElement('div'); m.className='meta'; m.textContent=d.col+' / '+fmtDay(d.at);
     const rs=document.createElement('button'); rs.className='done'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
     rs.addEventListener('click',()=>restore(d.id));
@@ -353,18 +364,22 @@ function render(){
 }
 
 function syncFromDOM(){
+  const byId={};
+  state.cols.forEach(c=>c.cards.forEach(x=>{byId[x.id]=x;}));
   const cols=board.querySelectorAll('.col.ia');
   cols.forEach((cEl,ci)=>{
     if(!state.cols[ci]) return;
     state.cols[ci].cards=[...cEl.querySelectorAll('.card')].map(el=>{
       const t=el.querySelector('.txt');
       const id=(el.dataset.id)||uid();
-      const old=state.cols[ci].cards.find(x=>x.id===id);
+      const old=byId[id];
       const obj={id:id, text:t?t.textContent.trim():'', createdAt:old?old.createdAt:undefined};
-      if(el.dataset.url) obj.url=el.dataset.url;
+      const url=old?old.url:el.dataset.url;
+      if(url) obj.url=url;
       return obj;
     }).filter(x=>x.text.length>0);
   });
+  pendingRender=false;
   save(state); render();
 }
 
@@ -401,7 +416,7 @@ document.getElementById('btn-archivo').addEventListener('click',()=>{
       groups[k].slice().sort((a,b)=>b.at-a.at).forEach(d=>{
         const row=document.createElement('div'); row.className='doneitem';
         const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=d.text;
-        if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat'; tx.addEventListener('click',()=>window.open(d.url,'_blank')); }
+        if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat'; tx.addEventListener('click',()=>openLink(d.url)); }
         const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=d.col+' / '+fmtDay(d.at);
         const rs=document.createElement('button'); rs.className='mini'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
         rs.addEventListener('click',()=>restore(d.id));
@@ -443,34 +458,59 @@ document.getElementById('btn-copiar').addEventListener('click',()=>{
 });
 
 function isMenuCol(col){ return !!col.menu || col.name.toLowerCase().includes('local'); }
-function addLaunchCard(col){
+function defaultName(col){
   const now=new Date();
-  const ft=now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  return 'Chat '+col.name+' '+now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+}
+function addLaunchCard(col, text){
   const nid=uid();
-  col.cards.push({id:nid, text:'Chat '+col.name+' '+ft, createdAt:Date.now()});
+  col.cards.push({id:nid, text:text, createdAt:Date.now()});
   save(state); render();
-  setTimeout(()=>{
-    const txtEl=board.querySelector('.card[data-id="'+nid+'"] .txt');
-    if(txtEl){ txtEl.focus(); const rr=document.createRange(); rr.selectNodeContents(txtEl); const ss=getSelection(); ss.removeAllRanges(); ss.addRange(rr); }
-  },150);
   return nid;
 }
-function launchWeb(col, url){
-  addLaunchCard(col);
-  openExternal(url);
+// ▶ pide el nombre en la pagina (sin prompt()), crea la tarjeta y despues abre la sesion
+let launchColIndex=-1;
+function askTaskName(ci){
+  const col=state.cols[ci]; if(!col) return;
+  launchColIndex=ci;
+  document.getElementById('lanzar-titulo').textContent='Nueva tarea en '+col.name;
+  document.getElementById('lanzar-ayuda').textContent=isMenuCol(col)
+    ? 'Se abre Claude. Al enviar el primer mensaje, la tarjeta guarda la liga de la sesi\u00f3n.'
+    : 'Enter crea la tarjeta y abre el chat.';
+  const input=document.getElementById('lanzar-nombre'); input.value='';
+  openOverlay('ov-lanzar'); input.focus();
 }
-function launchLocal(col, url){
-  addLaunchCard(col);
-  openExternal(url);
-}
+document.getElementById('form-lanzar').addEventListener('submit',e=>{
+  e.preventDefault();
+  const col=state.cols[launchColIndex];
+  document.getElementById('ov-lanzar').classList.remove('open');
+  if(!col) return;
+  const name=document.getElementById('lanzar-nombre').value.trim()||defaultName(col);
+  const id=addLaunchCard(col, name);
+  if(isMenuCol(col)){
+    // la marca [board:id] es lo que permite a la sesion nueva regresar su liga a esta tarjeta
+    launchLocal('claude://code/new?q='+encodeURIComponent(name+'\n[board:'+id+']\n'));
+    return;
+  }
+  const url=launchUrlFor(col);
+  if(url){ openExternal(url); }
+  else{ toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
+});
 function closeMenus(){ document.querySelectorAll('.launchmenu').forEach(m=>m.remove()); }
-function openExternal(url){
+function openLink(url){
   if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
   const a=document.createElement('a'); a.href=url; document.body.appendChild(a); a.click(); a.remove();
-  const msg='Si no abri\u00f3 Claude: el link claude:// qued\u00f3 en tu portapapeles. En Terminal escribe open "", pega con Cmd+V y Enter. O p\u00e9galo en la barra de Chrome.';
+}
+function launchLocal(url){
+  openLink(url);
+  const msg='Env\u00eda el mensaje en Claude sin borrar la l\u00ednea [board:\u2026]. Si no abri\u00f3, el link qued\u00f3 en tu portapapeles.';
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(url).then(()=>toast(msg)).catch(()=>toast(msg));
   }else{ toast(msg); }
+}
+function openExternal(url){
+  if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
+  launchLocal(url);
 }
 
 function toast(msg){
@@ -527,8 +567,42 @@ function handleDeepLink(){
   }catch(e){}
 }
 
+// Regreso de una sesion local: #card=<id>&session=local_... guarda la liga en esa tarjeta.
+// Va en el fragmento (#) para que no viaje al servidor.
+function handleSessionLink(){
+  try{
+    const q=new URLSearchParams(location.hash.slice(1));
+    const id=q.get('card'), sid=q.get('session')||'';
+    if(!id || !/^local_[A-Za-z0-9-]{1,64}$/.test(sid)) return;
+    const url='claude://code/continue?session='+sid;
+    let card=null;
+    state.cols.forEach(c=>c.cards.forEach(x=>{ if(x.id===id) card=x; }));
+    if(!card) card=state.done.find(d=>d.cardId===id)||null;
+    history.replaceState(null,'',location.pathname);
+    if(!card){ toast('No encontr\u00e9 la tarjeta de esa sesi\u00f3n en este navegador.'); return; }
+    card.url=url;
+    save(state); render();
+    toast('Liga guardada en: '+card.text);
+    // la pestana la abrio el registro automatico: se cierra sola
+    setTimeout(()=>window.close(),1500);
+  }catch(e){}
+}
+
+// Otra pestana guardo cambios: recargar para no pisarlos
+let pendingRender=false;
+function flushRender(){ if(pendingRender){ pendingRender=false; render(); } }
+window.addEventListener('storage',e=>{
+  if(e.key!==KEY) return;
+  state=load();
+  const a=document.activeElement;
+  if(a && a.isContentEditable){ pendingRender=true; return; }
+  render();
+});
+window.addEventListener('hashchange',handleSessionLink);
+
 handleDeepLink();
 render();
+handleSessionLink();
 </script>
 </body>
 </html>
