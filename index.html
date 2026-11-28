@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.2</title>
+<title>Kanban IAs v8.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -136,7 +136,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.2</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.3</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -252,14 +252,24 @@ function render(){
       if(!confirm('\u00bfEliminar la columna '+col.name+' y sus '+col.cards.length+' notas?')) return;
       state.cols.splice(ci,1); save(state); render();
     });
-    const lch=document.createElement('button'); lch.className='launch'; lch.textContent='\u25b6'; lch.title='Lanzar chat nuevo y registrar tarjeta (shift-clic: editar URL de lanzamiento)';
+    const lch=document.createElement('button'); lch.className='launch'; lch.textContent='\u25b6'; lch.title='Lanzar chat nuevo y registrar tarjeta (shift-clic: configurar carpeta local, prompt y URL)';
     lch.addEventListener('click',e=>{
       if(e.shiftKey){
-        const u=prompt('URL de chat nuevo para '+col.name+' (vac\u00edo para usar default):', col.launch||launchUrlFor(col)||'');
-        if(u!==null){ col.launch=u.trim()||undefined; save(state); render(); }
+        const f=prompt('Carpeta local de '+col.name+' (vac\u00edo = lanzar web):', col.localFolder||'');
+        if(f===null) return;
+        const q=prompt('Prompt local de '+col.name+' (vac\u00edo = sin prefill):', col.localPrompt||'');
+        if(q===null) return;
+        const u=prompt('URL web de chat nuevo para '+col.name+' (vac\u00edo para usar default):', col.launch||launchUrlFor(col)||'');
+        if(u===null) return;
+        col.localFolder=f.trim()||undefined;
+        col.localPrompt=q.trim()||undefined;
+        col.launch=u.trim()||undefined;
+        save(state); render();
         return;
       }
-      const url=launchUrlFor(col);
+      const url=col.localFolder
+        ? 'claude://code/new?folder='+encodeURIComponent(col.localFolder)+(col.localPrompt?'&q='+encodeURIComponent(col.localPrompt):'')
+        : launchUrlFor(col);
       const now=new Date();
       const ft=now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
       const nid=uid();
