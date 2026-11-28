@@ -91,10 +91,9 @@ header{
 .colhead .delcol{
   border:none; background:transparent; color:var(--ink-3); cursor:pointer;
   font-family:'JetBrains Mono',monospace; font-size:12px; width:20px; height:20px;
-  line-height:18px; text-align:center; display:none; flex:none; padding:0;
+  line-height:18px; text-align:center; visibility:hidden; flex:none; padding:0;
 }
-.colhead:hover .delcol{display:block}
-.colhead .delcol:hover{color:var(--live); font-weight:600}
+.colhead:hover .delcol{visibility:visible}
 .addcol-row{margin-top:20px; text-align:center}
 .addcol{
   padding:10px 22px; font-family:'JetBrains Mono',monospace; font-size:12px;
