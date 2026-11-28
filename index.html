@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8</title>
+<title>Kanban IAs v8.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +94,7 @@ header{
   line-height:18px; text-align:center; visibility:hidden; flex:none; padding:0;
 }
 .colhead:hover .delcol{visibility:visible}
+.colhead .delcol:hover{color:var(--live); font-weight:600}
 .addcol-row{margin-top:20px; text-align:center}
 .addcol{
   padding:10px 22px; font-family:'JetBrains Mono',monospace; font-size:12px;
@@ -135,7 +136,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.1</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -165,7 +166,13 @@ const SEED={cols:[
   {name:'Littlebird', cards:[{id:'s10',text:'Kanban de IAs para mi Desktop Mac'},{id:'s11',text:'Learn from mistakes in coche venta family meeting'},{id:'s12',text:'Pulso Público'},{id:'s13',text:'Fix Things App'}]}
 ], done:[]};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-const LAUNCH_MAP={'claude':'https://claude.ai/code','chatgpt':'https://chatgpt.com/','gemini':'https://gemini.google.com/app'};
+const LAUNCH_MAP={'claude':'https://claude.ai/code','chatgpt':'https://chatgpt.com/','copilot':'https://copilot.microsoft.com/','gemini':'https://gemini.google.com/app','notebooklm':'https://notebooklm.google.com/','littlebird':'https://app.littlebird.ai/'};
+function launchUrlFor(col){
+  if(col.launch) return col.launch;
+  const n=col.name.toLowerCase().trim();
+  for(const k in LAUNCH_MAP){ if(n.includes(k)||k.includes(n)) return LAUNCH_MAP[k]; }
+  return '';
+}
 function save(st){ try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){} }
 function load(){
   try{const s=localStorage.getItem(KEY); if(s){const p=JSON.parse(s); if(p&&p.cols) return {cols:p.cols, done:p.done||[]};}}catch(e){}
@@ -248,21 +255,17 @@ function render(){
     const lch=document.createElement('button'); lch.className='launch'; lch.textContent='\u25b6'; lch.title='Lanzar chat nuevo y registrar tarjeta (shift-clic: editar URL de lanzamiento)';
     lch.addEventListener('click',e=>{
       if(e.shiftKey){
-        const u=prompt('URL de chat nuevo para '+col.name+' (vac\u00edo para usar default):', col.launch||LAUNCH_MAP[col.name.toLowerCase()]||'');
+        const u=prompt('URL de chat nuevo para '+col.name+' (vac\u00edo para usar default):', col.launch||launchUrlFor(col)||'');
         if(u!==null){ col.launch=u.trim()||undefined; save(state); render(); }
         return;
       }
-      let url=col.launch||LAUNCH_MAP[col.name.toLowerCase()]||'';
-      if(!url){
-        const u=prompt('URL de chat nuevo para '+col.name+' (se guarda para la pr\u00f3xima):','');
-        if(u===null||!u.trim()) return;
-        col.launch=u.trim(); url=col.launch; save(state);
-      }
+      const url=launchUrlFor(col);
       const now=new Date();
       const ft=now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
       col.cards.push({id:uid(), text:'Chat '+col.name+' '+ft, createdAt:Date.now()});
       save(state); render();
-      window.open(url,'_blank');
+      if(url){ window.open(url,'_blank'); }
+      else{ toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
     });
     head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
     const list=makeList(col,false);
