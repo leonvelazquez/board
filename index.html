@@ -166,7 +166,7 @@ const SEED={cols:[
   {name:'Littlebird', cards:[{id:'s10',text:'Kanban de IAs para mi Desktop Mac'},{id:'s11',text:'Learn from mistakes in coche venta family meeting'},{id:'s12',text:'Pulso Público'},{id:'s13',text:'Fix Things App'}]}
 ], done:[]};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-const LAUNCH_MAP={'claude':'https://claude.ai/new','chatgpt':'https://chatgpt.com/','gemini':'https://gemini.google.com/app'};
+const LAUNCH_MAP={'claude':'https://claude.ai/code','chatgpt':'https://chatgpt.com/','gemini':'https://gemini.google.com/app'};
 function save(st){ try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){} }
 function load(){
   try{const s=localStorage.getItem(KEY); if(s){const p=JSON.parse(s); if(p&&p.cols) return {cols:p.cols, done:p.done||[]};}}catch(e){}
