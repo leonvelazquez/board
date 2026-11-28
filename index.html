@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.1</title>
+<title>Kanban IAs v8.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -136,7 +136,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.1</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.2</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -262,8 +262,11 @@ function render(){
       const url=launchUrlFor(col);
       const now=new Date();
       const ft=now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
-      col.cards.push({id:uid(), text:'Chat '+col.name+' '+ft, createdAt:Date.now()});
+      const nid=uid();
+      col.cards.push({id:nid, text:'Chat '+col.name+' '+ft, createdAt:Date.now()});
       save(state); render();
+      const txtEl=board.querySelector('.card[data-id="'+nid+'"] .txt');
+      if(txtEl){ txtEl.focus(); const rr=document.createRange(); rr.selectNodeContents(txtEl); const ss=getSelection(); ss.removeAllRanges(); ss.addRange(rr); }
       if(url){ window.open(url,'_blank'); }
       else{ toast('Registr\u00e9 la tarjeta de '+col.name+'. Sin URL de lanzamiento: shift-clic en \u25b6 para configurarla.'); }
     });
@@ -430,6 +433,23 @@ function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(),4000);
 }
+
+// Limpieza one-off: ?limpia=1 borra tarjetas de lanzamiento sin url y sin renombrar
+function handleLimpia(){
+  try{
+    if(!new URLSearchParams(location.search).has('limpia')) return;
+    let n=0;
+    state.cols.forEach(c=>{
+      const before=c.cards.length;
+      c.cards=c.cards.filter(x=>!(x.createdAt && !x.url && /^Chat .+ \d{1,2}:\d{2}/.test(x.text)));
+      n+=before-c.cards.length;
+    });
+    save(state);
+    history.replaceState(null,'',location.pathname);
+    if(n) toast('Elimine '+n+' tarjetas de lanzamiento sin nombre.');
+  }catch(e){}
+}
+handleLimpia();
 
 // Deep-link: ?nueva=<IA>&texto=<titulo>&url=<liga del chat> crea la tarjeta
 function handleDeepLink(){
