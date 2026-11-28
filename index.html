@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v6</title>
+<title>Kanban IAs v7</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -57,28 +57,30 @@ header{
 .cards.dragover{outline:2px dashed var(--ink-3); outline-offset:-6px}
 .card{
   position:relative; background:var(--surface-100); border:var(--b);
-  box-shadow:var(--shadow-hard-sm); padding:12px 44px 12px 12px; cursor:grab;
+  box-shadow:var(--shadow-hard-sm); padding:12px 64px 12px 12px; cursor:grab;
 }
 .card.dragging{opacity:0.4}
 .card:hover{box-shadow:none; transform:translate(3px,3px)}
 .card .txt{font-size:14px; line-height:1.35; outline:none; overflow-wrap:break-word}
 .card .txt:focus{box-shadow:0 0 0 2px var(--surface-100), 0 0 0 4px var(--uv)}
-.del,.done{
+.del,.done,.lnk{
   position:absolute; top:2px; width:20px; height:20px; line-height:18px;
   text-align:center; font-family:'JetBrains Mono',monospace; font-size:12px;
   border:none; background:transparent; color:var(--ink-3); cursor:pointer; display:none;
 }
 .del{right:2px}
 .done{right:24px}
-.card:hover .del,.card:hover .done{display:block}
+.lnk{right:46px}
+.card:hover .del,.card:hover .done,.card:hover .lnk{display:block}
 .del:hover{color:var(--live); font-weight:600}
-.done:hover{color:var(--uv); font-weight:600}
+.done:hover,.lnk:hover{color:var(--uv); font-weight:600}
 .card.donecard{cursor:default; opacity:0.75}
 .card.donecard .txt{text-decoration:line-through; text-decoration-color:var(--ink-3)}
 .donecard .meta{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.05em; margin-top:6px}
-.donecard .del,.donecard .done{display:none}
-.donecard:hover .del,.donecard:hover .done{display:block}
+.donecard .del,.donecard .done,.donecard .lnk{display:none}
+.donecard:hover .del,.donecard:hover .done,.donecard:hover .lnk{display:block}
 .donecard .done:hover{color:var(--ink-2)}
+.donecard .txt.linked{cursor:pointer}
 .add{
   margin:0 12px 12px; padding:8px; font-family:'JetBrains Mono',monospace; font-size:12px;
   text-transform:uppercase; letter-spacing:0.06em; background:var(--surface-100);
@@ -111,12 +113,18 @@ header{
 .weeklabel{font-family:'Archivo Narrow',sans-serif; font-weight:700; text-transform:uppercase; font-size:15px; border-bottom:1px solid var(--hairline); padding-bottom:3px; margin-bottom:6px}
 .doneitem{display:flex; align-items:baseline; gap:10px; padding:5px 0; font-size:14px}
 .doneitem .dtext{flex:1; min-width:0; overflow-wrap:break-word}
+.doneitem .dtext.linked{cursor:pointer; text-decoration:underline; text-decoration-color:var(--uv)}
 .doneitem .dmeta{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.05em; flex:none}
 .doneitem .mini{border:1px solid var(--hairline); background:transparent; font-family:'JetBrains Mono',monospace; font-size:11px; padding:1px 7px; cursor:pointer; color:var(--ink-2); flex:none}
 .doneitem .mini:hover{border-color:var(--ink); color:var(--ink)}
 .doneitem .mini.rm:hover{border-color:var(--live); color:var(--live)}
 .summary{font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; white-space:pre-wrap; border:var(--b); background:var(--surface-200); padding:14px; overflow-wrap:break-word}
 .modalactions{display:flex; justify-content:flex-end; gap:10px; padding:12px 16px; border-top:var(--b)}
+.toast{
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+  background:var(--surface-100); border:var(--b); box-shadow:var(--shadow-hard-sm);
+  padding:10px 16px; font-size:13px; z-index:99; max-width:90vw;
+}
 </style>
 </head>
 <body>
@@ -125,7 +133,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v6</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ o soltar en Hecho archiva</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v7</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ o Hecho archiva / ↗ abre el chat</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -182,7 +190,7 @@ function archive(cardId){
     const c=state.cols[ci]; const i=c.cards.findIndex(x=>x.id===cardId);
     if(i>=0){
       const card=c.cards[i]; c.cards.splice(i,1);
-      state.done.push({id:uid(), text:card.text, col:c.name, at:Date.now()});
+      state.done.push({id:uid(), text:card.text, col:c.name, url:card.url||'', at:Date.now()});
       save(state); render(); return;
     }
   }
@@ -191,7 +199,7 @@ function restore(doneId){
   const i=state.done.findIndex(d=>d.id===doneId); if(i<0) return;
   const d=state.done[i]; state.done.splice(i,1);
   const col=state.cols.find(c=>c.name===d.col)||state.cols[0];
-  if(col) col.cards.push({id:uid(), text:d.text});
+  if(col) col.cards.push({id:uid(), text:d.text, url:d.url||undefined});
   save(state); render();
 }
 function removeDone(doneId){
@@ -238,19 +246,31 @@ function render(){
     const list=makeList(col,false);
     col.cards.forEach(cardObj=>{
       const card=document.createElement('div'); card.className='card'; card.draggable='true'; card.dataset.id=cardObj.id;
+      if(cardObj.url) card.dataset.url=cardObj.url;
       const t=document.createElement('div'); t.className='txt'; t.contentEditable='true'; t.spellcheck=false; t.textContent=cardObj.text;
       t.addEventListener('blur',()=>syncFromDOM());
       const d=document.createElement('button'); d.className='del'; d.textContent='\u00d7'; d.title='Eliminar del todo';
       d.addEventListener('click',()=>{col.cards=col.cards.filter(x=>x.id!==cardObj.id); save(state); render();});
       const dn=document.createElement('button'); dn.className='done'; dn.textContent='\u2713'; dn.title='Terminada: archiva con fecha';
       dn.addEventListener('click',()=>archive(cardObj.id));
+      const lb=document.createElement('button'); lb.className='lnk';
+      if(cardObj.url){ lb.textContent='\u2197'; lb.title='Abrir el chat (shift-clic: editar o quitar la liga)'; }
+      else{ lb.textContent='@'; lb.title='Agregar liga al chat'; }
+      lb.addEventListener('click',e=>{
+        if(cardObj.url && !e.shiftKey){ window.open(cardObj.url,'_blank'); return; }
+        const u=prompt('Liga al chat (vac\u00edo para quitar):', cardObj.url||'');
+        if(u===null) return;
+        if(u.trim()===''){ delete cardObj.url; delete card.dataset.url; }
+        else{ cardObj.url=u.trim(); card.dataset.url=cardObj.url; }
+        save(state); render();
+      });
       card.addEventListener('dragstart',()=>card.classList.add('dragging'));
       card.addEventListener('dragend',()=>{
         card.classList.remove('dragging');
         if(card.closest('.hecho')){ if(card.dataset.id) archive(card.dataset.id); }
         else syncFromDOM();
       });
-      card.appendChild(t); card.appendChild(dn); card.appendChild(d); list.appendChild(card);
+      card.appendChild(t); card.appendChild(lb); card.appendChild(dn); card.appendChild(d); list.appendChild(card);
     });
     c.appendChild(list);
     const add=document.createElement('button'); add.className='add'; add.textContent='+ Nota';
@@ -274,7 +294,9 @@ function render(){
   const hlist=makeList(null,true);
   weekDone.slice().sort((a,b)=>b.at-a.at).forEach(d=>{
     const card=document.createElement('div'); card.className='card donecard'; card.dataset.id=d.id;
+    if(d.url) card.dataset.url=d.url;
     const t=document.createElement('div'); t.className='txt'; t.textContent=d.text;
+    if(d.url){ t.classList.add('linked'); t.title='Abrir el chat'; t.addEventListener('click',()=>window.open(d.url,'_blank')); }
     const m=document.createElement('div'); m.className='meta'; m.textContent=d.col+' / '+fmtDay(d.at);
     const rs=document.createElement('button'); rs.className='done'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
     rs.addEventListener('click',()=>restore(d.id));
@@ -295,7 +317,9 @@ function syncFromDOM(){
     if(!state.cols[ci]) return;
     state.cols[ci].cards=[...cEl.querySelectorAll('.card')].map(el=>{
       const t=el.querySelector('.txt');
-      return {id:(el.dataset.id)||uid(), text:t?t.textContent.trim():''};
+      const obj={id:(el.dataset.id)||uid(), text:t?t.textContent.trim():''};
+      if(el.dataset.url) obj.url=el.dataset.url;
+      return obj;
     }).filter(x=>x.text.length>0);
   });
   save(state); render();
@@ -334,6 +358,7 @@ document.getElementById('btn-archivo').addEventListener('click',()=>{
       groups[k].slice().sort((a,b)=>b.at-a.at).forEach(d=>{
         const row=document.createElement('div'); row.className='doneitem';
         const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=d.text;
+        if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat'; tx.addEventListener('click',()=>window.open(d.url,'_blank')); }
         const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=d.col+' / '+fmtDay(d.at);
         const rs=document.createElement('button'); rs.className='mini'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
         rs.addEventListener('click',()=>restore(d.id));
@@ -374,6 +399,32 @@ document.getElementById('btn-copiar').addEventListener('click',()=>{
   }
 });
 
+function toast(msg){
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),4000);
+}
+
+// Deep-link: ?nueva=<IA>&texto=<titulo>&url=<liga del chat> crea la tarjeta
+function handleDeepLink(){
+  try{
+    const q=new URLSearchParams(location.search);
+    if(!q.get('nueva') && !q.get('texto')) return;
+    const colName=(q.get('nueva')||'').trim()||(state.cols[0]?state.cols[0].name:'Nueva IA');
+    const texto=(q.get('texto')||'').trim()||('Chat '+colName);
+    const url=(q.get('url')||'').trim();
+    let col=state.cols.find(c=>c.name.toLowerCase()===colName.toLowerCase());
+    if(!col){ col={name:colName, cards:[]}; state.cols.push(col); }
+    const cardObj={id:uid(), text:texto};
+    if(url) cardObj.url=url;
+    col.cards.push(cardObj);
+    save(state);
+    history.replaceState(null,'',location.pathname);
+    render();
+    toast('Nueva tarjeta en '+col.name+': '+texto);
+  }catch(e){}
+}
+
+handleDeepLink();
 render();
 </script>
 </body>
