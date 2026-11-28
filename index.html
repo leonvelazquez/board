@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.5</title>
+<title>Kanban IAs v8.6</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -60,9 +60,10 @@ header{
   box-shadow:var(--shadow-hard-sm); padding:12px 64px 12px 18px; cursor:default;
 }
 .grip{
-  position:absolute; left:0; top:0; bottom:0; width:14px; cursor:grab;
+  position:absolute; top:-11px; left:50%; transform:translateX(-50%);
+  width:36px; height:18px; cursor:grab;
   display:flex; align-items:center; justify-content:center;
-  color:var(--ink-3); font-size:9px; letter-spacing:1px; user-select:none; opacity:0;
+  color:var(--ink-3); font-size:13px; letter-spacing:2px; user-select:none; opacity:0; z-index:2;
 }
 .card:hover .grip{opacity:1}
 .grip:hover{color:var(--uv)}
@@ -143,7 +144,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.5</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde la esquina</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.6</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -291,8 +292,8 @@ function render(){
     const list=makeList(col,false);
     col.cards.forEach(cardObj=>{
       const card=document.createElement('div'); card.className='card'; card.draggable='false'; card.dataset.id=cardObj.id;
-      const grip=document.createElement('div'); grip.className='grip'; grip.title='Arrastra para mover la tarjeta'; grip.textContent='\u283f\u283f';
-      grip.addEventListener('mousedown',e=>{ e.preventDefault(); card.draggable='true'; });
+      const grip=document.createElement('div'); grip.className='grip'; grip.title='Arrastra para mover la tarjeta'; grip.textContent='\u00b7\u00b7\u00b7';
+      grip.addEventListener('mousedown',()=>{ card.draggable='true'; });
       card.appendChild(grip);
       if(cardObj.url) card.dataset.url=cardObj.url;
       const t=document.createElement('div'); t.className='txt'; t.contentEditable='true'; t.spellcheck=false; t.textContent=cardObj.text;
@@ -453,6 +454,11 @@ document.getElementById('btn-copiar').addEventListener('click',()=>{
 function openExternal(url){
   if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
   const a=document.createElement('a'); a.href=url; document.body.appendChild(a); a.click(); a.remove();
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(()=>{
+      toast('Si no abrió Claude, el link quedó copiado: pégalo en Terminal con open "..." o en la barra del navegador.');
+    }).catch(()=>{});
+  }
 }
 
 function toast(msg){
