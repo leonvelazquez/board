@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v5</title>
+<title>Kanban IAs v6</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -33,9 +33,16 @@ header{
 }
 .logo{font-weight:800; font-size:22px; letter-spacing:-0.02em; line-height:1}
 .logo .bar{display:block; height:4px; width:56px; background:var(--uv); margin-top:4px}
+.hright{display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end}
 .hmeta{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-2); text-align:right; text-transform:uppercase; letter-spacing:0.06em}
 .hmeta b{color:var(--ink)}
-.board{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
+.hbtn{
+  font-family:'JetBrains Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.06em;
+  background:var(--surface-100); border:var(--b); padding:6px 12px; cursor:pointer; color:var(--ink);
+}
+.hbtn:hover{transform:translate(2px,2px); box-shadow:var(--shadow-hard-sm)}
+.board{display:grid; grid-template-columns:repeat(5,1fr); gap:16px}
+@media (max-width:1100px){.board{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:900px){.board{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.board{grid-template-columns:1fr}}
 .col{background:var(--surface-200); border:var(--b); display:flex; flex-direction:column; min-height:70vh}
@@ -50,25 +57,34 @@ header{
 .cards.dragover{outline:2px dashed var(--ink-3); outline-offset:-6px}
 .card{
   position:relative; background:var(--surface-100); border:var(--b);
-  box-shadow:var(--shadow-hard-sm); padding:12px 26px 12px 12px; cursor:grab;
+  box-shadow:var(--shadow-hard-sm); padding:12px 44px 12px 12px; cursor:grab;
 }
 .card.dragging{opacity:0.4}
 .card:hover{box-shadow:none; transform:translate(3px,3px)}
 .card .txt{font-size:14px; line-height:1.35; outline:none; overflow-wrap:break-word}
 .card .txt:focus{box-shadow:0 0 0 2px var(--surface-100), 0 0 0 4px var(--uv)}
-.del{
-  position:absolute; top:2px; right:2px; width:20px; height:20px; line-height:18px;
+.del,.done{
+  position:absolute; top:2px; width:20px; height:20px; line-height:18px;
   text-align:center; font-family:'JetBrains Mono',monospace; font-size:12px;
   border:none; background:transparent; color:var(--ink-3); cursor:pointer; display:none;
 }
-.card:hover .del{display:block}
+.del{right:2px}
+.done{right:24px}
+.card:hover .del,.card:hover .done{display:block}
 .del:hover{color:var(--live); font-weight:600}
+.done:hover{color:var(--uv); font-weight:600}
+.card.donecard{cursor:default; opacity:0.75}
+.card.donecard .txt{text-decoration:line-through; text-decoration-color:var(--ink-3)}
+.donecard .meta{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.05em; margin-top:6px}
+.donecard .del,.donecard .done{display:none}
+.donecard:hover .del,.donecard:hover .done{display:block}
+.donecard .done:hover{color:var(--ink-2)}
 .add{
   margin:0 12px 12px; padding:8px; font-family:'JetBrains Mono',monospace; font-size:12px;
   text-transform:uppercase; letter-spacing:0.06em; background:var(--surface-100);
   border:var(--b); cursor:pointer; color:var(--ink);
 }
-.add:hover{box-shadow:none; transform:translate(2px,2px); box-shadow:var(--shadow-hard-sm)}
+.add:hover{box-shadow:var(--shadow-hard-sm); transform:translate(2px,2px)}
 .colhead .delcol{
   border:none; background:transparent; color:var(--ink-3); cursor:pointer;
   font-family:'JetBrains Mono',monospace; font-size:12px; width:20px; height:20px;
@@ -84,31 +100,131 @@ header{
 }
 .addcol:hover{box-shadow:none; transform:translate(3px,3px)}
 .hint{font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.05em}
+.colhint{padding:0 12px 10px}
+.overlay{position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; padding:24px; z-index:50}
+.overlay.open{display:flex}
+.modal{background:var(--surface-100); border:var(--b); box-shadow:var(--shadow-hard); width:min(720px,100%); max-height:80vh; display:flex; flex-direction:column}
+.modalhead{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 16px; border-bottom:var(--b); background:var(--surface-200)}
+.modalhead .mtitle{font-family:'Archivo Narrow',sans-serif; font-weight:700; text-transform:uppercase; font-size:18px}
+.modalbody{padding:16px; overflow:auto}
+.weekgroup{margin-bottom:20px}
+.weeklabel{font-family:'Archivo Narrow',sans-serif; font-weight:700; text-transform:uppercase; font-size:15px; border-bottom:1px solid var(--hairline); padding-bottom:3px; margin-bottom:6px}
+.doneitem{display:flex; align-items:baseline; gap:10px; padding:5px 0; font-size:14px}
+.doneitem .dtext{flex:1; min-width:0; overflow-wrap:break-word}
+.doneitem .dmeta{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.05em; flex:none}
+.doneitem .mini{border:1px solid var(--hairline); background:transparent; font-family:'JetBrains Mono',monospace; font-size:11px; padding:1px 7px; cursor:pointer; color:var(--ink-2); flex:none}
+.doneitem .mini:hover{border-color:var(--ink); color:var(--ink)}
+.doneitem .mini.rm:hover{border-color:var(--live); color:var(--live)}
+.summary{font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.6; white-space:pre-wrap; border:var(--b); background:var(--surface-200); padding:14px; overflow-wrap:break-word}
+.modalactions{display:flex; justify-content:flex-end; gap:10px; padding:12px 16px; border-top:var(--b)}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">leonvelazquez<span class="bar"></span></div>
-  <div class="hmeta">KANBAN DE IAs / <b>v5</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / + IA agrega columna</span></div>
+  <div class="hright">
+    <button class="hbtn" id="btn-resumen">Resumen semanal</button>
+    <button class="hbtn" id="btn-archivo">Archivo</button>
+    <div class="hmeta">KANBAN DE IAs / <b>v6</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ o soltar en Hecho archiva</span></div>
+  </div>
 </header>
 <div class="board" id="board"></div>
 <div class="addcol-row"><button class="addcol" id="addcol">+ IA</button></div>
+
+<div class="overlay" id="ov-archivo">
+  <div class="modal">
+    <div class="modalhead"><div class="mtitle">Archivo de terminados</div><button class="hbtn mclose">Cerrar</button></div>
+    <div class="modalbody" id="archivo-body"></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-resumen">
+  <div class="modal">
+    <div class="modalhead"><div class="mtitle">Resumen semanal</div><button class="hbtn mclose">Cerrar</button></div>
+    <div class="modalbody"><div class="summary" id="resumen-text"></div></div>
+    <div class="modalactions"><button class="hbtn" id="btn-copiar">Copiar</button></div>
+  </div>
+</div>
+
 <script>
-const KEY='kanban-ias-v5';
+const KEY='kanban-ias-v6';
 const SEED={cols:[
-  {name:'TecGPT', cards:['TecGPT Audit','TecGPT Agents Email','TecGPT Folders Rename Organization']},
-  {name:'Copilot', cards:['Pulso Interno','Nuevo Checkin: "Descubrimos ___ tiene ___ impacto y ___ evidencia de trust..."','Monitoreo Compromisos']},
-  {name:'Claude', cards:['Pulso Interno','AI Daily Agents Audit','Finanzas Familiares App']},
-  {name:'Littlebird', cards:['Kanban de IAs para mi Desktop Mac','Learn from mistakes in coche venta family meeting','Pulso Público','Fix Things App']}
-]};
-function load(){ try{const s=localStorage.getItem(KEY); if(s) return JSON.parse(s);}catch(e){} return SEED; }
-function save(state){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+  {name:'TecGPT', cards:[{id:'s1',text:'TecGPT Audit'},{id:'s2',text:'TecGPT Agents Email'},{id:'s3',text:'TecGPT Folders Rename Organization'}]},
+  {name:'Copilot', cards:[{id:'s4',text:'Pulso Interno'},{id:'s5',text:'Nuevo Checkin: "Descubrimos ___ tiene ___ impacto y ___ evidencia de trust..."'},{id:'s6',text:'Monitoreo Compromisos'}]},
+  {name:'Claude', cards:[{id:'s7',text:'Pulso Interno'},{id:'s8',text:'AI Daily Agents Audit'},{id:'s9',text:'Finanzas Familiares App'}]},
+  {name:'Littlebird', cards:[{id:'s10',text:'Kanban de IAs para mi Desktop Mac'},{id:'s11',text:'Learn from mistakes in coche venta family meeting'},{id:'s12',text:'Pulso Público'},{id:'s13',text:'Fix Things App'}]}
+], done:[]};
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function save(st){ try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){} }
+function load(){
+  try{const s=localStorage.getItem(KEY); if(s){const p=JSON.parse(s); if(p&&p.cols) return {cols:p.cols, done:p.done||[]};}}catch(e){}
+  try{
+    const v5=localStorage.getItem('kanban-ias-v5');
+    if(v5){
+      const s=JSON.parse(v5);
+      const conv={cols:(s.cols||[]).map(c=>({name:c.name, cards:(c.cards||[]).map(t=>({id:uid(), text:t}))})), done:[]};
+      save(conv);
+      return conv;
+    }
+  }catch(e){}
+  return SEED;
+}
 let state=load();
 const board=document.getElementById('board');
+
+function fmtDay(ts){const d=new Date(ts); return d.toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'});}
+function weekStart(ts){const d=new Date(ts); const diff=(d.getDay()-5+7)%7; d.setDate(d.getDate()-diff); d.setHours(0,0,0,0); return d;}
+function weekLabel(start){const end=new Date(start); end.setDate(end.getDate()+6);
+  return 'Semana del '+start.toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'})+' al '+end.toLocaleDateString('es-MX',{weekday:'short', day:'numeric', month:'short'});}
+
+function archive(cardId){
+  for(let ci=0; ci<state.cols.length; ci++){
+    const c=state.cols[ci]; const i=c.cards.findIndex(x=>x.id===cardId);
+    if(i>=0){
+      const card=c.cards[i]; c.cards.splice(i,1);
+      state.done.push({id:uid(), text:card.text, col:c.name, at:Date.now()});
+      save(state); render(); return;
+    }
+  }
+}
+function restore(doneId){
+  const i=state.done.findIndex(d=>d.id===doneId); if(i<0) return;
+  const d=state.done[i]; state.done.splice(i,1);
+  const col=state.cols.find(c=>c.name===d.col)||state.cols[0];
+  if(col) col.cards.push({id:uid(), text:d.text});
+  save(state); render();
+}
+function removeDone(doneId){
+  state.done=state.done.filter(d=>d.id!==doneId);
+  save(state); render();
+}
+
+function makeList(colObj, isHecho){
+  const list=document.createElement('div'); list.className='cards';
+  if(isHecho) list.classList.add('hecho');
+  list.addEventListener('dragover',e=>{
+    e.preventDefault(); list.classList.add('dragover');
+    const after=[...list.querySelectorAll('.card:not(.dragging)')].find(el=>e.clientY<el.getBoundingClientRect().top+el.offsetHeight/2);
+    const drag=document.querySelector('.card.dragging'); if(!drag) return;
+    if(after) list.insertBefore(drag,after); else list.appendChild(drag);
+  });
+  list.addEventListener('dragleave',()=>list.classList.remove('dragover'));
+  list.addEventListener('drop',e=>{
+    e.preventDefault(); list.classList.remove('dragover');
+    if(isHecho){
+      const drag=document.querySelector('.card.dragging');
+      if(drag && drag.dataset.id) archive(drag.dataset.id);
+    }else{
+      syncFromDOM();
+    }
+  });
+  return list;
+}
+
 function render(){
   board.innerHTML='';
   state.cols.forEach((col,ci)=>{
-    const c=document.createElement('div'); c.className='col';
+    const c=document.createElement('div'); c.className='col ia';
     const head=document.createElement('div'); head.className='colhead';
     const nm=document.createElement('div'); nm.className='colname'; nm.contentEditable='true'; nm.spellcheck=false; nm.textContent=col.name;
     nm.addEventListener('blur',()=>{col.name=nm.textContent.trim()||col.name; nm.textContent=col.name; save(state);});
@@ -119,49 +235,145 @@ function render(){
       state.cols.splice(ci,1); save(state); render();
     });
     head.appendChild(nm); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
-    const list=document.createElement('div'); list.className='cards';
-    list.addEventListener('dragover',e=>{
-      e.preventDefault(); list.classList.add('dragover');
-      const after=[...list.querySelectorAll('.card:not(.dragging)')].find(el=>e.clientY<el.getBoundingClientRect().top+el.offsetHeight/2);
-      const drag=document.querySelector('.card.dragging'); if(!drag) return;
-      if(after) list.insertBefore(drag,after); else list.appendChild(drag);
-    });
-    list.addEventListener('dragleave',()=>list.classList.remove('dragover'));
-    list.addEventListener('drop',e=>{e.preventDefault(); list.classList.remove('dragover'); syncFromDOM();});
-    col.cards.forEach(txt=>{
-      const card=document.createElement('div'); card.className='card'; card.draggable='true';
-      const t=document.createElement('div'); t.className='txt'; t.contentEditable='true'; t.spellcheck=false; t.textContent=txt;
+    const list=makeList(col,false);
+    col.cards.forEach(cardObj=>{
+      const card=document.createElement('div'); card.className='card'; card.draggable='true'; card.dataset.id=cardObj.id;
+      const t=document.createElement('div'); t.className='txt'; t.contentEditable='true'; t.spellcheck=false; t.textContent=cardObj.text;
       t.addEventListener('blur',()=>syncFromDOM());
-      const d=document.createElement('button'); d.className='del'; d.textContent='\u00d7'; d.title='Eliminar';
-      d.addEventListener('click',()=>{col.cards=col.cards.filter(x=>x!==txt); save(state); render();});
+      const d=document.createElement('button'); d.className='del'; d.textContent='\u00d7'; d.title='Eliminar del todo';
+      d.addEventListener('click',()=>{col.cards=col.cards.filter(x=>x.id!==cardObj.id); save(state); render();});
+      const dn=document.createElement('button'); dn.className='done'; dn.textContent='\u2713'; dn.title='Terminada: archiva con fecha';
+      dn.addEventListener('click',()=>archive(cardObj.id));
       card.addEventListener('dragstart',()=>card.classList.add('dragging'));
-      card.addEventListener('dragend',()=>{card.classList.remove('dragging'); syncFromDOM();});
-      card.appendChild(t); card.appendChild(d); list.appendChild(card);
+      card.addEventListener('dragend',()=>{
+        card.classList.remove('dragging');
+        if(card.closest('.hecho')){ if(card.dataset.id) archive(card.dataset.id); }
+        else syncFromDOM();
+      });
+      card.appendChild(t); card.appendChild(dn); card.appendChild(d); list.appendChild(card);
     });
     c.appendChild(list);
     const add=document.createElement('button'); add.className='add'; add.textContent='+ Nota';
     add.addEventListener('click',()=>{
-      col.cards.push(''); save(state); render();
-      const lists=board.querySelectorAll('.cards'); const last=lists[ci].lastElementChild.querySelector('.txt'); last.focus();
+      col.cards.push({id:uid(), text:''}); save(state); render();
+      const lists=board.querySelectorAll('.col.ia .cards'); const last=lists[ci].lastElementChild.querySelector('.txt'); last.focus();
     });
     c.appendChild(add);
     board.appendChild(c);
   });
+
+  // Columna Hecho: muestra lo archivado esta semana; soltar aqui archiva
+  const hc=document.createElement('div'); hc.className='col hecho-col';
+  const hhead=document.createElement('div'); hhead.className='colhead';
+  const hnm=document.createElement('div'); hnm.className='colname'; hnm.textContent='Hecho';
+  hnm.title='Suelta una tarjeta aqui para archivarla con fecha';
+  const ws=weekStart(Date.now()).getTime();
+  const weekDone=state.done.filter(d=>weekStart(d.at).getTime()===ws);
+  const hcnt=document.createElement('span'); hcnt.className='count'; hcnt.textContent=String(weekDone.length).padStart(2,'0');
+  hhead.appendChild(hnm); hhead.appendChild(hcnt); hc.appendChild(hhead);
+  const hlist=makeList(null,true);
+  weekDone.slice().sort((a,b)=>b.at-a.at).forEach(d=>{
+    const card=document.createElement('div'); card.className='card donecard'; card.dataset.id=d.id;
+    const t=document.createElement('div'); t.className='txt'; t.textContent=d.text;
+    const m=document.createElement('div'); m.className='meta'; m.textContent=d.col+' / '+fmtDay(d.at);
+    const rs=document.createElement('button'); rs.className='done'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
+    rs.addEventListener('click',()=>restore(d.id));
+    const del=document.createElement('button'); del.className='del'; del.textContent='\u00d7'; del.title='Eliminar del todo';
+    del.addEventListener('click',()=>removeDone(d.id));
+    card.appendChild(t); card.appendChild(m); card.appendChild(rs); card.appendChild(del);
+    hlist.appendChild(card);
+  });
+  hc.appendChild(hlist);
+  const hh=document.createElement('div'); hh.className='hint colhint'; hh.textContent='Suelta aqui para archivar / semanas pasadas en Archivo';
+  hc.appendChild(hh);
+  board.appendChild(hc);
 }
+
+function syncFromDOM(){
+  const cols=board.querySelectorAll('.col.ia');
+  cols.forEach((cEl,ci)=>{
+    if(!state.cols[ci]) return;
+    state.cols[ci].cards=[...cEl.querySelectorAll('.card')].map(el=>{
+      const t=el.querySelector('.txt');
+      return {id:(el.dataset.id)||uid(), text:t?t.textContent.trim():''};
+    }).filter(x=>x.text.length>0);
+  });
+  save(state); render();
+}
+
 document.getElementById('addcol').addEventListener('click',()=>{
   state.cols.push({name:'Nueva IA', cards:[]}); save(state); render();
   const names=board.querySelectorAll('.colname'); const last=names[names.length-1];
   last.focus();
   const r=document.createRange(); r.selectNodeContents(last); const s=getSelection(); s.removeAllRanges(); s.addRange(r);
 });
-function syncFromDOM(){
-  const cols=board.querySelectorAll('.col');
-  cols.forEach((cEl,ci)=>{
-    if(!state.cols[ci]) return;
-    state.cols[ci].cards=[...cEl.querySelectorAll('.card .txt')].map(t=>t.textContent.trim()).filter(t=>t.length>0);
-  });
-  save(state); render();
-}
+
+function openOverlay(id){document.getElementById(id).classList.add('open');}
+document.querySelectorAll('.overlay').forEach(ov=>{
+  ov.addEventListener('click',e=>{ if(e.target===ov) ov.classList.remove('open'); });
+});
+document.querySelectorAll('.mclose').forEach(b=>{
+  b.addEventListener('click',()=>b.closest('.overlay').classList.remove('open'));
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') document.querySelectorAll('.overlay.open').forEach(ov=>ov.classList.remove('open'));
+});
+
+document.getElementById('btn-archivo').addEventListener('click',()=>{
+  const body=document.getElementById('archivo-body'); body.innerHTML='';
+  if(!state.done.length){
+    const h=document.createElement('div'); h.className='hint'; h.textContent='Nada archivado todavía.';
+    body.appendChild(h);
+  }else{
+    const groups={};
+    state.done.forEach(d=>{const k=weekStart(d.at).getTime(); (groups[k]=groups[k]||[]).push(d);});
+    Object.keys(groups).map(Number).sort((a,b)=>b-a).forEach(k=>{
+      const g=document.createElement('div'); g.className='weekgroup';
+      const lbl=document.createElement('div'); lbl.className='weeklabel'; lbl.textContent=weekLabel(new Date(k));
+      g.appendChild(lbl);
+      groups[k].slice().sort((a,b)=>b.at-a.at).forEach(d=>{
+        const row=document.createElement('div'); row.className='doneitem';
+        const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=d.text;
+        const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=d.col+' / '+fmtDay(d.at);
+        const rs=document.createElement('button'); rs.className='mini'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
+        rs.addEventListener('click',()=>restore(d.id));
+        const rm=document.createElement('button'); rm.className='mini rm'; rm.textContent='\u00d7'; rm.title='Eliminar del todo';
+        rm.addEventListener('click',()=>removeDone(d.id));
+        row.appendChild(tx); row.appendChild(mt); row.appendChild(rs); row.appendChild(rm);
+        g.appendChild(row);
+      });
+      body.appendChild(g);
+    });
+  }
+  openOverlay('ov-archivo');
+});
+
+document.getElementById('btn-resumen').addEventListener('click',()=>{
+  const ws=weekStart(Date.now()).getTime();
+  const items=state.done.filter(d=>weekStart(d.at).getTime()===ws).sort((a,b)=>a.at-b.at);
+  const lines=[];
+  lines.push('Logros de la semana (Kanban de IAs)');
+  lines.push(weekLabel(new Date(ws)));
+  lines.push('');
+  if(items.length){
+    items.forEach((d,i)=>{ lines.push((i+1)+'. Terminé '+d.text+' (vía '+d.col+', '+fmtDay(d.at)+')'); });
+    lines.push('');
+    lines.push('(Agrega impacto o evidencia donde aplique antes de compartir.)');
+  }else{
+    lines.push('Sin tarjetas terminadas esta semana.');
+  }
+  document.getElementById('resumen-text').textContent=lines.join('\n');
+  openOverlay('ov-resumen');
+});
+
+document.getElementById('btn-copiar').addEventListener('click',()=>{
+  const txt=document.getElementById('resumen-text').textContent;
+  const btn=document.getElementById('btn-copiar');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>{ btn.textContent='Copiado'; setTimeout(()=>{btn.textContent='Copiar';},1500); });
+  }
+});
+
 render();
 </script>
 </body>
