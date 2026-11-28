@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.3</title>
+<title>Kanban IAs v8.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -57,8 +57,15 @@ header{
 .cards.dragover{outline:2px dashed var(--ink-3); outline-offset:-6px}
 .card{
   position:relative; background:var(--surface-100); border:var(--b);
-  box-shadow:var(--shadow-hard-sm); padding:12px 64px 12px 12px; cursor:grab;
+  box-shadow:var(--shadow-hard-sm); padding:12px 64px 12px 18px; cursor:default;
 }
+.grip{
+  position:absolute; left:0; top:0; bottom:0; width:14px; cursor:grab;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--ink-3); font-size:9px; letter-spacing:1px; user-select:none; opacity:0;
+}
+.card:hover .grip{opacity:1}
+.grip:hover{color:var(--uv)}
 .card.dragging{opacity:0.4}
 .card:hover{box-shadow:none; transform:translate(3px,3px)}
 .card .txt{font-size:14px; line-height:1.35; outline:none; overflow-wrap:break-word}
@@ -136,7 +143,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.3</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.4</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ lanza chat nuevo / arrastra desde la esquina</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -283,7 +290,10 @@ function render(){
     head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
     const list=makeList(col,false);
     col.cards.forEach(cardObj=>{
-      const card=document.createElement('div'); card.className='card'; card.draggable='true'; card.dataset.id=cardObj.id;
+      const card=document.createElement('div'); card.className='card'; card.draggable='false'; card.dataset.id=cardObj.id;
+      const grip=document.createElement('div'); grip.className='grip'; grip.title='Arrastra para mover la tarjeta'; grip.textContent='\u283f\u283f';
+      grip.addEventListener('mousedown',e=>{ e.preventDefault(); card.draggable='true'; });
+      card.appendChild(grip);
       if(cardObj.url) card.dataset.url=cardObj.url;
       const t=document.createElement('div'); t.className='txt'; t.contentEditable='true'; t.spellcheck=false; t.textContent=cardObj.text;
       t.addEventListener('blur',()=>syncFromDOM());
@@ -304,6 +314,7 @@ function render(){
       });
       card.addEventListener('dragstart',()=>card.classList.add('dragging'));
       card.addEventListener('dragend',()=>{
+        card.draggable='false';
         card.classList.remove('dragging');
         if(card.closest('.hecho')){ if(card.dataset.id) archive(card.dataset.id); }
         else syncFromDOM();
