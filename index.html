@@ -70,8 +70,9 @@ header{
 }
 .del{right:2px}
 .done{right:24px}
-.lnk{right:46px}
+.lnk{right:46px; display:block; opacity:0.45}
 .card:hover .del,.card:hover .done,.card:hover .lnk{display:block}
+.card:hover .lnk{opacity:1}
 .del:hover{color:var(--live); font-weight:600}
 .done:hover,.lnk:hover{color:var(--uv); font-weight:600}
 .card.donecard{cursor:default; opacity:0.75}
