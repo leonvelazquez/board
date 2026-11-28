@@ -265,7 +265,7 @@ function render(){
       save(state); render();
       window.open(url,'_blank');
     });
-    head.appendChild(nm); head.appendChild(cnt); head.appendChild(lch); head.appendChild(dc); c.appendChild(head);
+    head.appendChild(nm); head.appendChild(lch); head.appendChild(cnt); head.appendChild(dc); c.appendChild(head);
     const list=makeList(col,false);
     col.cards.forEach(cardObj=>{
       const card=document.createElement('div'); card.className='card'; card.draggable='true'; card.dataset.id=cardObj.id;
