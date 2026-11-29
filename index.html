@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.12</title>
+<title>Kanban IAs v8.13</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 fill=%22%23F4EFE4%22/><rect x=%224%22 y=%224%22 width=%2256%22 height=%2256%22 fill=%22none%22 stroke=%22%23151310%22 stroke-width=%226%22/><rect x=%2214%22 y=%2214%22 width=%229%22 height=%2230%22 fill=%22%23151310%22/><rect x=%2227.5%22 y=%2214%22 width=%229%22 height=%2218%22 fill=%22%23151310%22/><rect x=%2241%22 y=%2214%22 width=%229%22 height=%2234%22 fill=%22%237A1FFF%22/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -150,7 +150,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.12</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ nombra y lanza chat nuevo (y copia su ID) / arrastra desde arriba</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.13</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / @ o shift-clic edita la liga / ▶ lanza chat (copia su ID) / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -179,6 +179,17 @@ header{
       <span class="hint" id="lanzar-ayuda"></span>
     </div>
     <div class="modalactions"><button type="button" class="hbtn mclose">Cancelar</button><button type="submit" class="hbtn">Crear y abrir</button></div>
+  </form>
+</div>
+
+<div class="overlay" id="ov-liga">
+  <form class="modal" id="form-liga" autocomplete="off" style="width:min(600px,100%)">
+    <div class="modalhead"><div class="mtitle" id="liga-titulo">Liga del chat</div><button type="button" class="hbtn mclose">Cerrar</button></div>
+    <div class="modalbody">
+      <input class="field" id="liga-url" type="text" placeholder="https://... o claude://...">
+      <span class="hint">Pega o edita la liga. Enter guarda; déjala vacía para quitarla.</span>
+    </div>
+    <div class="modalactions"><button type="button" class="hbtn" id="btn-quitar-liga" style="margin-right:auto">Quitar liga</button><button type="button" class="hbtn mclose">Cancelar</button><button type="submit" class="hbtn">Guardar</button></div>
   </form>
 </div>
 
@@ -322,15 +333,11 @@ function render(){
       const dn=document.createElement('button'); dn.className='done'; dn.textContent='\u2713'; dn.title='Terminada: archiva con fecha';
       dn.addEventListener('click',()=>archive(cardObj.id));
       const lb=document.createElement('button'); lb.className='lnk';
-      if(cardObj.url){ lb.textContent='\u2197'; lb.title='Abrir el chat (shift-clic: editar o quitar la liga)'; }
-      else{ lb.textContent='@'; lb.title='Agregar liga al chat'; }
+      if(cardObj.url){ lb.textContent='\u2197'; lb.title='Abrir el chat (shift-clic: editar la liga)'; }
+      else{ lb.textContent='@'; lb.title='Agregar o editar la liga al chat'; }
       lb.addEventListener('click',e=>{
         if(cardObj.url && !e.shiftKey){ openLink(cardObj.url); return; }
-        const u=prompt('Liga al chat (vac\u00edo para quitar):', cardObj.url||'');
-        if(u===null) return;
-        if(u.trim()===''){ delete cardObj.url; delete card.dataset.url; }
-        else{ cardObj.url=u.trim(); card.dataset.url=cardObj.url; }
-        save(state); render();
+        openLiga(cardObj, cardObj.text||'sin título');
       });
       card.addEventListener('dragstart',()=>card.classList.add('dragging'));
       card.addEventListener('dragend',()=>{
@@ -367,13 +374,20 @@ function render(){
     const card=document.createElement('div'); card.className='card donecard'; card.dataset.id=d.id;
     if(d.url) card.dataset.url=d.url;
     const t=document.createElement('div'); t.className='txt'; t.textContent=d.text;
-    if(d.url){ t.classList.add('linked'); t.title='Abrir el chat'; t.addEventListener('click',()=>openLink(d.url)); }
+    if(d.url){ t.classList.add('linked'); t.title='Abrir el chat (shift-clic: editar la liga)'; t.addEventListener('click',e=>{ if(!e.shiftKey) openLink(d.url); else openLiga(d, d.text); }); }
+    const lb=document.createElement('button'); lb.className='lnk';
+    if(d.url){ lb.textContent='\u2197'; lb.title='Abrir el chat (shift-clic: editar la liga)'; }
+    else{ lb.textContent='@'; lb.title='Agregar o editar la liga al chat'; }
+    lb.addEventListener('click',e=>{
+      if(d.url && !e.shiftKey){ openLink(d.url); return; }
+      openLiga(d, d.text);
+    });
     const m=document.createElement('div'); m.className='meta'; m.textContent=(d.code?d.code+' \u00b7 ':'')+d.col+' / '+fmtDay(d.at);
     const rs=document.createElement('button'); rs.className='done'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
     rs.addEventListener('click',()=>restore(d.id));
     const del=document.createElement('button'); del.className='del'; del.textContent='\u00d7'; del.title='Eliminar del todo';
     del.addEventListener('click',()=>removeDone(d.id));
-    card.appendChild(t); card.appendChild(m); card.appendChild(rs); card.appendChild(del);
+    card.appendChild(t); card.appendChild(lb); card.appendChild(m); card.appendChild(rs); card.appendChild(del);
     hlist.appendChild(card);
   });
   hc.appendChild(hlist);
@@ -435,13 +449,15 @@ document.getElementById('btn-archivo').addEventListener('click',()=>{
       groups[k].slice().sort((a,b)=>b.at-a.at).forEach(d=>{
         const row=document.createElement('div'); row.className='doneitem';
         const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=d.text;
-        if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat'; tx.addEventListener('click',()=>openLink(d.url)); }
+        if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat (shift-clic: editar la liga)'; tx.addEventListener('click',e=>{ if(!e.shiftKey) openLink(d.url); else openLiga(d, d.text); }); }
         const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=(d.code?d.code+' \u00b7 ':'')+d.col+' / '+fmtDay(d.at);
         const rs=document.createElement('button'); rs.className='mini'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
         rs.addEventListener('click',()=>restore(d.id));
+        const lg=document.createElement('button'); lg.className='mini'; lg.textContent='liga'; lg.title='Editar o quitar la liga del chat';
+        lg.addEventListener('click',()=>openLiga(d, d.text));
         const rm=document.createElement('button'); rm.className='mini rm'; rm.textContent='\u00d7'; rm.title='Eliminar del todo';
         rm.addEventListener('click',()=>removeDone(d.id));
-        row.appendChild(tx); row.appendChild(mt); row.appendChild(rs); row.appendChild(rm);
+        row.appendChild(tx); row.appendChild(mt); row.appendChild(rs); row.appendChild(lg); row.appendChild(rm);
         g.appendChild(row);
       });
       body.appendChild(g);
@@ -534,6 +550,31 @@ function toast(msg){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(),6000);
 }
+
+// v8.13: edicion de la liga de una tarjeta (activas, en Hecho y en Archivo)
+let ligaTarget=null;
+function openLiga(obj, label){
+  ligaTarget=obj;
+  document.getElementById('liga-titulo').textContent='Liga del chat: '+label;
+  const inp=document.getElementById('liga-url'); inp.value=obj.url||'';
+  openOverlay('ov-liga');
+  setTimeout(()=>{inp.focus(); inp.select();},0);
+}
+document.getElementById('form-liga').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!ligaTarget) return;
+  const u=document.getElementById('liga-url').value.trim();
+  document.getElementById('ov-liga').classList.remove('open');
+  if(u){ ligaTarget.url=u; } else { delete ligaTarget.url; }
+  save(state); render();
+});
+document.getElementById('btn-quitar-liga').addEventListener('click',()=>{
+  if(!ligaTarget) return;
+  delete ligaTarget.url;
+  document.getElementById('ov-liga').classList.remove('open');
+  save(state); render();
+  toast('Liga quitada.');
+});
 
 // Limpieza one-off: ?limpia=1 borra tarjetas de lanzamiento sin url y sin renombrar
 function handleLimpia(){
