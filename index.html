@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kanban IAs v8.11</title>
+<title>Kanban IAs v8.12</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 fill=%22%23F4EFE4%22/><rect x=%224%22 y=%224%22 width=%2256%22 height=%2256%22 fill=%22none%22 stroke=%22%23151310%22 stroke-width=%226%22/><rect x=%2214%22 y=%2214%22 width=%229%22 height=%2230%22 fill=%22%23151310%22/><rect x=%2227.5%22 y=%2214%22 width=%229%22 height=%2218%22 fill=%22%23151310%22/><rect x=%2241%22 y=%2214%22 width=%229%22 height=%2234%22 fill=%22%237A1FFF%22/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@700&family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -72,6 +72,8 @@ header{
 .card:hover{box-shadow:none; transform:translate(3px,3px)}
 .card .txt{font-size:14px; line-height:1.35; outline:none; overflow-wrap:break-word}
 .card .txt:focus{box-shadow:0 0 0 2px var(--surface-100), 0 0 0 4px var(--uv)}
+.cid{font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--ink-3); margin-top:6px; cursor:pointer; letter-spacing:0.05em}
+.cid:hover{color:var(--uv)}
 .del,.done,.lnk{
   position:absolute; top:2px; width:20px; height:20px; line-height:18px;
   text-align:center; font-family:'JetBrains Mono',monospace; font-size:12px;
@@ -148,7 +150,7 @@ header{
   <div class="hright">
     <button class="hbtn" id="btn-resumen">Resumen semanal</button>
     <button class="hbtn" id="btn-archivo">Archivo</button>
-    <div class="hmeta">KANBAN DE IAs / <b>v8.11</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ nombra y lanza chat nuevo / arrastra desde arriba</span></div>
+    <div class="hmeta">KANBAN DE IAs / <b>v8.12</b> &nbsp;/&nbsp; <span class="hint">Clic en texto edita / ✓ archiva / ↗ abre el chat / ▶ nombra y lanza chat nuevo (y copia su ID) / arrastra desde arriba</span></div>
   </div>
 </header>
 <div class="board" id="board"></div>
@@ -189,6 +191,21 @@ const SEED={cols:[
   {name:'Littlebird', cards:[{id:'s10',text:'Kanban de IAs para mi Desktop Mac'},{id:'s11',text:'Learn from mistakes in coche venta family meeting'},{id:'s12',text:'Pulso Público'},{id:'s13',text:'Fix Things App'}]}
 ], done:[], folders:[]};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function makeCode(){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const used=new Set();
+  state.cols.forEach(c=>c.cards.forEach(x=>{ if(x.code) used.add(x.code); }));
+  state.done.forEach(d=>{ if(d.code) used.add(d.code); });
+  let s='';
+  do{ s='KB-'; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*32)]; }while(used.has(s));
+  return s;
+}
+function copyCode(code,msg){
+  const ok=()=>toast(msg||('ID '+code+' en tu portapapeles'));
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(ok).catch(()=>toast('ID '+code+' (no pude copiarlo, copialo del badge)'));
+  }else{ toast('ID '+code+' (copia manual)'); }
+}
 const LAUNCH_MAP={'claude':'https://claude.ai/code','chatgpt':'https://chatgpt.com/','copilot':'https://copilot.microsoft.com/','gemini':'https://gemini.google.com/app','notebooklm':'https://notebooklm.google.com/','littlebird':'https://app.littlebird.ai/'};
 function launchUrlFor(col){
   if(col.launch) return col.launch;
@@ -224,7 +241,7 @@ function archive(cardId){
     const c=state.cols[ci]; const i=c.cards.findIndex(x=>x.id===cardId);
     if(i>=0){
       const card=c.cards[i]; c.cards.splice(i,1);
-      state.done.push({id:uid(), cardId:card.id, text:card.text, col:c.name, url:card.url||'', at:Date.now()});
+      state.done.push({id:uid(), cardId:card.id, text:card.text, col:c.name, url:card.url||'', code:card.code||'', at:Date.now()});
       save(state); render(); return;
     }
   }
@@ -233,7 +250,7 @@ function restore(doneId){
   const i=state.done.findIndex(d=>d.id===doneId); if(i<0) return;
   const d=state.done[i]; state.done.splice(i,1);
   const col=state.cols.find(c=>c.name===d.col)||state.cols[0];
-  if(col) col.cards.push({id:uid(), text:d.text, url:d.url||undefined});
+  if(col) col.cards.push({id:uid(), text:d.text, url:d.url||undefined, code:d.code||undefined});
   save(state); render();
 }
 function removeDone(doneId){
@@ -322,7 +339,9 @@ function render(){
         if(card.closest('.hecho')){ if(card.dataset.id) archive(card.dataset.id); }
         else syncFromDOM();
       });
-      card.appendChild(t); card.appendChild(lb); card.appendChild(dn); card.appendChild(d); list.appendChild(card);
+      card.appendChild(t);
+      if(cardObj.code){ const cb=document.createElement('div'); cb.className='cid'; cb.textContent=cardObj.code; cb.title='Copiar ID'; cb.addEventListener('click',()=>copyCode(cardObj.code)); card.appendChild(cb); }
+      card.appendChild(lb); card.appendChild(dn); card.appendChild(d); list.appendChild(card);
     });
     c.appendChild(list);
     const add=document.createElement('button'); add.className='add'; add.textContent='+ Nota';
@@ -349,7 +368,7 @@ function render(){
     if(d.url) card.dataset.url=d.url;
     const t=document.createElement('div'); t.className='txt'; t.textContent=d.text;
     if(d.url){ t.classList.add('linked'); t.title='Abrir el chat'; t.addEventListener('click',()=>openLink(d.url)); }
-    const m=document.createElement('div'); m.className='meta'; m.textContent=d.col+' / '+fmtDay(d.at);
+    const m=document.createElement('div'); m.className='meta'; m.textContent=(d.code?d.code+' \u00b7 ':'')+d.col+' / '+fmtDay(d.at);
     const rs=document.createElement('button'); rs.className='done'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
     rs.addEventListener('click',()=>restore(d.id));
     const del=document.createElement('button'); del.className='del'; del.textContent='\u00d7'; del.title='Eliminar del todo';
@@ -373,7 +392,7 @@ function syncFromDOM(){
       const t=el.querySelector('.txt');
       const id=(el.dataset.id)||uid();
       const old=byId[id];
-      const obj={id:id, text:t?t.textContent.trim():'', createdAt:old?old.createdAt:undefined};
+      const obj={id:id, code:old?old.code:undefined, text:t?t.textContent.trim():'', createdAt:old?old.createdAt:undefined};
       const url=old?old.url:el.dataset.url;
       if(url) obj.url=url;
       return obj;
@@ -417,7 +436,7 @@ document.getElementById('btn-archivo').addEventListener('click',()=>{
         const row=document.createElement('div'); row.className='doneitem';
         const tx=document.createElement('div'); tx.className='dtext'; tx.textContent=d.text;
         if(d.url){ tx.classList.add('linked'); tx.title='Abrir el chat'; tx.addEventListener('click',()=>openLink(d.url)); }
-        const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=d.col+' / '+fmtDay(d.at);
+        const mt=document.createElement('div'); mt.className='dmeta'; mt.textContent=(d.code?d.code+' \u00b7 ':'')+d.col+' / '+fmtDay(d.at);
         const rs=document.createElement('button'); rs.className='mini'; rs.textContent='\u21a9'; rs.title='Restaurar a '+d.col;
         rs.addEventListener('click',()=>restore(d.id));
         const rm=document.createElement('button'); rm.className='mini rm'; rm.textContent='\u00d7'; rm.title='Eliminar del todo';
@@ -463,10 +482,11 @@ function defaultName(col){
   return 'Chat '+col.name+' '+now.toLocaleDateString('es-MX',{day:'numeric',month:'short'})+' '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
 }
 function addLaunchCard(col, text){
-  const nid=uid();
-  col.cards.push({id:nid, text:text, createdAt:Date.now()});
+  const nid=uid(); const code=makeCode();
+  col.cards.push({id:nid, code:code, text:text, createdAt:Date.now()});
   save(state); render();
-  return nid;
+  copyCode(code,'ID '+code+' en tu portapapeles: pegalo en el chat para mapearlo');
+  return {id:nid, code:code};
 }
 // ▶ pide el nombre en la pagina (sin prompt()), crea la tarjeta y despues abre la sesion
 let launchColIndex=-1;
@@ -486,10 +506,10 @@ document.getElementById('form-lanzar').addEventListener('submit',e=>{
   document.getElementById('ov-lanzar').classList.remove('open');
   if(!col) return;
   const name=document.getElementById('lanzar-nombre').value.trim()||defaultName(col);
-  const id=addLaunchCard(col, name);
+  const card=addLaunchCard(col, name); const id=card.id;
   if(isMenuCol(col)){
     // la marca [board:id] es lo que permite a la sesion nueva regresar su liga a esta tarjeta
-    launchLocal('claude://code/new?q='+encodeURIComponent(name+'\n[board:'+id+']\n'));
+    launchLocal('claude://code/new?q='+encodeURIComponent(name+'\n[board:'+id+']\nID '+card.code+'\n'));
     return;
   }
   const url=launchUrlFor(col);
@@ -503,10 +523,7 @@ function openLink(url){
 }
 function launchLocal(url){
   openLink(url);
-  const msg='Env\u00eda el mensaje en Claude sin borrar la l\u00ednea [board:\u2026]. Si no abri\u00f3, el link qued\u00f3 en tu portapapeles.';
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(()=>toast(msg)).catch(()=>toast(msg));
-  }else{ toast(msg); }
+  toast('Env\u00eda el mensaje en Claude sin borrar [board:\u2026]; el ID viaja incluido y queda en tu portapapeles.');
 }
 function openExternal(url){
   if(/^https?:/.test(url)){ window.open(url,'_blank'); return; }
@@ -557,7 +574,7 @@ function handleDeepLink(){
       toast('Tarjeta actualizada en '+col.name+': '+texto);
       return;
     }
-    const cardObj={id:uid(), text:texto, createdAt:Date.now()};
+    const cardObj={id:uid(), code:makeCode(), text:texto, createdAt:Date.now()};
     if(url) cardObj.url=url;
     col.cards.push(cardObj);
     save(state);
